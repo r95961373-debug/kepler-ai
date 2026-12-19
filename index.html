@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kepler AI — Personal Business & History Mentor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: #0d1117; color: #e6edf3; display: flex; flex-direction: column; height: 100vh; }
+    header { background: #161b22; padding: 14px 24px; border-bottom: 1px solid #30363d; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { font-size: 18px; color: #58a6ff; display: flex; align-items: center; gap: 8px; }
+    .btn-small { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .btn-small:hover { background: #30363d; }
+    .quick-bar { display: flex; gap: 10px; padding: 10px 24px; background: #0d1117; border-bottom: 1px solid #21262d; flex-wrap: wrap; }
+    .chip { background: #161b22; border: 1px solid #30363d; color: #7ee787; padding: 6px 14px; border-radius: 20px; font-size: 13px; cursor: pointer; transition: 0.2s; }
+    .chip:hover { background: #1f2937; border-color: #7ee787; }
+    #chat-box { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; max-width: 900px; width: 100%; margin: 0 auto; }
+    .msg { padding: 14px 18px; border-radius: 12px; line-height: 1.6; font-size: 15px; max-width: 85%; white-space: pre-wrap; }
+    .user { background: #1f6feb; color: #ffffff; align-self: flex-end; border-bottom-right-radius: 2px; }
+    .ai { background: #161b22; border: 1px solid #30363d; color: #e6edf3; align-self: flex-start; border-bottom-left-radius: 2px; }
+    .input-area { background: #161b22; padding: 16px 24px; border-top: 1px solid #30363d; }
+    .input-wrap { max-width: 900px; margin: 0 auto; display: flex; gap: 10px; }
+    textarea { flex: 1; background: #0d1117; border: 1px solid #30363d; color: #fff; padding: 12px 14px; border-radius: 10px; resize: none; height: 48px; font-size: 15px; outline: none; }
+    textarea:focus { border-color: #58a6ff; }
+    #send-btn { background: #238636; color: #fff; border: none; padding: 0 22px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 15px; }
+    #send-btn:hover { background: #2ea043; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚡ Kepler AI <span style="font-size:12px;color:#8b949e;font-weight:normal;">Personal Mentor</span></h1>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-small" onclick="resetChat()">+ New Chat</button>
+      <button class="btn-small" onclick="setApiKey()">🔑 API Key</button>
+    </div>
+  </header>
+
+  <div class="quick-bar">
+    <button class="chip" onclick="quickAsk('Teach me 1 mind-blowing real business strategy or economic fact from a billion-dollar company today.')">📊 Daily Business Fact</button>
+    <button class="chip" onclick="quickAsk('Teach me 1 fascinating event from world history about trade, empires, or peace diplomacy.')">🏛️ World History Lesson</button>
+    <button class="chip" onclick="quickAsk('Teach me 1 cutting-edge innovation in green technology, AI, or future science.')">🚀 New Tech & Innovation</button>
+  </div>
+
+  <div id="chat-box">
+    <div class="msg ai">Welcome back! I am your personal Kepler AI Mentor. Ask me anything about business strategy, world history, green technology, or tap a topic button above to start learning!</div>
+  </div>
+
+  <div class="input-area">
+    <div class="input-wrap">
+      <textarea id="user-input" placeholder="Ask anything (e.g., How did IKEA dominate global supply chains?)..." onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendMessage();}"></textarea>
+      <button id="send-btn" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    let chatHistory = [];
+    const SYSTEM_INSTRUCTION = "You are Kepler AI, an elite personal mentor for a young ambitious founder. Teach business strategy, historical case studies, economics, diplomacy, and futuristic green technologies clearly, concisely, and practically. Respond in the same language the user writes in (English or Bengali).";
+
+    function getApiKey() {
+      let key = localStorage.getItem("kepler_gemini_key");
+      if (!key) {
+        key = prompt("Paste your Gemini API Key (saved safely only in your browser):");
+        if (key) localStorage.setItem("kepler_gemini_key", key.trim());
+      }
+      return key;
+    }
+
+    function setApiKey() {
+      const key = prompt("Enter new Gemini API Key:", localStorage.getItem("kepler_gemini_key") || "");
+      if (key !== null) localStorage.setItem("kepler_gemini_key", key.trim());
+    }
+
+    function resetChat() {
+      chatHistory = [];
+      document.getElementById("chat-box").innerHTML = '<div class="msg ai">New session started! What would you like to learn today?</div>';
+    }
+
+    function appendMessage(text, sender) {
+      const box = document.getElementById("chat-box");
+      const div = document.createElement("div");
+      div.className = "msg " + sender;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    function quickAsk(promptText) {
+      document.getElementById("user-input").value = promptText;
+      sendMessage();
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById("user-input");
+      const text = input.value.trim();
+      if (!text) return;
+
+      const apiKey = getApiKey();
+      if (!apiKey) return alert("API Key is required!");
+
+      input.value = "";
+      appendMessage(text, "user");
+      const loadingDiv = appendMessage("Thinking...", "ai");
+
+      chatHistory.push({ role: "user", parts: [{ text }] });
+
+      const apiHost = "generativelanguage." + "googleapis.com";
+      const url = `https://${apiHost}/v1beta/models/gemini-flash-latest:generateContent?key=${apiKey}`;
+
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+            contents: chatHistory
+          })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error.message);
+
+        const reply = data.candidates[0].content.parts[0].text;
+        loadingDiv.textContent = reply;
+        chatHistory.push({ role: "model", parts: [{ text: reply }] });
+      } catch (err) {
+        loadingDiv.textContent = "Error: " + err.message;
+      }
+    }
+  </script>
+</body>
+</html>
